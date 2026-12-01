@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; font-src 'none'; frame-src 'none'; form-action 'none'">
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="data:,">
+<title>節約モンスター</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <h1>節約モンスター</h1>
+  <span id="testDate" class="test-date" hidden></span>
+  <button id="btnSettings" class="icon-btn" aria-label="設定">⚙</button>
+</header>
+
+<main>
+  <!-- ホーム -->
+  <section id="tab-home" class="tab">
+    <div class="card center">
+      <div id="homeMonster" class="monster"></div>
+      <button id="btnName" class="name-btn"></button>
+      <div class="form-name" id="homeForm"></div>
+      <div class="level-row"><span class="lv" id="homeLevel"></span><span id="homeXp" class="muted"></span></div>
+      <div class="bar"><div id="homeBar" class="bar-fill"></div></div>
+      <div class="muted small" id="homeNext"></div>
+    </div>
+    <div class="grid2">
+      <div class="card stat"><div class="muted small">今の連続</div><div class="big" id="homeStreak"></div></div>
+      <div class="card stat"><div class="muted small">今日の記録</div><div class="big" id="homeToday"></div></div>
+    </div>
+    <div class="card stat"><div class="muted small">今月我慢した額</div><div class="big" id="homeMonth"></div></div>
+    <p class="message" id="homeMsg"></p>
+    <button class="primary wide" data-go="record">記録する</button>
+  </section>
+
+  <!-- 記録 -->
+  <section id="tab-record" class="tab" hidden>
+    <div class="card">
+      <label class="lbl" for="recDate">日付</label>
+      <input id="recDate" type="date">
+      <div id="recDayInfo" class="muted small"></div>
+    </div>
+    <div class="card">
+      <label class="lbl" for="recAmount">我慢した額（円）</label>
+      <input id="recAmount" type="text" inputmode="numeric" autocomplete="off" placeholder="例：500">
+      <label class="lbl" for="recMemo">メモ（なくてもよい・50字まで）</label>
+      <input id="recMemo" type="text" maxlength="50" autocomplete="off" placeholder="例：コンビニのコーヒーをやめた">
+      <div id="recError" class="error" role="alert"></div>
+      <button id="btnSave" class="primary wide">保存</button>
+    </div>
+    <div class="card">
+      <div class="muted small">お金を使わなかった日は</div>
+      <button id="btnNone" class="secondary wide">今日は使ってない（+50）</button>
+      <div id="noneInfo" class="muted small"></div>
+    </div>
+    <div id="recResult" class="result" hidden></div>
+  </section>
+
+  <!-- 履歴 -->
+  <section id="tab-history" class="tab" hidden>
+    <div class="grid2">
+      <div class="card stat"><div class="muted small">今月の合計</div><div class="big" id="histMonth"></div></div>
+      <div class="card stat"><div class="muted small">全体の合計</div><div class="big" id="histAll"></div></div>
+    </div>
+    <div class="muted small">日付を押すと、直す・消すができます。</div>
+    <ul id="histList" class="hist"></ul>
+  </section>
+
+  <!-- 成長 -->
+  <section id="tab-growth" class="tab" hidden>
+    <div class="card">
+      <div class="row"><span>レベル</span><b id="grLevel"></b></div>
+      <div class="row"><span>次のレベルまで</span><b id="grToLevel"></b></div>
+      <div class="row"><span>今の連続</span><b id="grStreak"></b></div>
+      <div class="row"><span>今までで一番長い連続</span><b id="grMax"></b></div>
+      <div class="row"><span>次の進化まで</span><b id="grToForm"></b></div>
+    </div>
+    <div class="forms" id="grForms"></div>
+    <p class="muted small">経験値は我慢した額100円ごとに1（1日30まで）、「使ってない」日は5です。姿は「今までで一番長い連続」で決まります。途切れても姿は戻りません（倍率は戻ります）。連続3〜6日目は経験値1.2倍、7日目からは1.5倍です。</p>
+  </section>
+</main>
+
+<nav class="tabs">
+  <button data-go="home" class="on">ホーム</button>
+  <button data-go="record">記録</button>
+  <button data-go="history">履歴</button>
+  <button data-go="growth">成長</button>
+</nav>
+
+<div id="modal" class="modal" hidden>
+  <div class="modal-box" role="dialog" aria-modal="true">
+    <div id="modalTitle" class="modal-title"></div>
+    <div id="modalBody" class="modal-body"></div>
+    <div id="modalInputs"></div>
+    <div id="modalError" class="error"></div>
+    <div class="modal-btns">
+      <button id="modalCancel" class="secondary">やめる</button>
+      <button id="modalOk" class="primary">OK</button>
+    </div>
+  </div>
+</div>
+
+<script src="logic.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
