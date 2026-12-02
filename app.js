@@ -14,6 +14,7 @@
   function yen(n) { return n.toLocaleString('ja-JP') + '円'; }
   function num(n) { return n.toLocaleString('ja-JP'); }
   function md(d) { var p = d.split('-'); var w = '日月火水木金土'[new Date(+p[0], +p[1] - 1, +p[2]).getDay()]; return (+p[1]) + '/' + (+p[2]) + '（' + w + '）'; }
+  function ymd(d) { var p = d.split('-'); return (+p[0]) + '/' + (+p[1]) + '/' + (+p[2]); }
   function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 
   function load() {
@@ -73,7 +74,7 @@
     });
     (opt.menu || []).forEach(function (m) {
       var b = document.createElement('button'); b.className = 'secondary wide' + (m.danger ? ' danger' : ''); b.textContent = m.label;
-      b.addEventListener('click', function () { close(m.value); });
+      b.addEventListener('click', function () { if (m.onClick) m.onClick(); close(m.value); });
       box.appendChild(b);
     });
     $('modalOk').hidden = !!opt.menu;
@@ -128,6 +129,16 @@
     $('homeStreak').textContent = c.currentStreak + '日';
     $('homeToday').textContent = c.todayRecorded ? '済み' : 'まだ';
     $('homeMonth').textContent = yen(c.monthSum);
+    var BM = !!state.budgetMode;
+    $('homeMonthCard').hidden = BM; $('homeBudget').hidden = !BM;
+    if (BM) {
+      $('hbBudget').textContent = yen(c.monthBudget);
+      $('hbSpent').textContent = yen(c.monthSpent);
+      var left = c.monthBudget - c.monthSpent;
+      $('hbLeft').textContent = left >= 0 ? yen(left) : yen(-left) + 'オーバー';
+      $('hbLeft').className = left >= 0 ? '' : 'over';
+      $('hbDaily').textContent = '1日の目安 ' + yen(c.dailyBudget) + '。' + (c.capActive ? '経験値は月' + yen(c.monthCap) + 'までの予算で計算します（1日' + yen(c.xpDaily) + 'より少なく済んだ分が経験値になります）。' : '目安より少なく済んだ分が経験値になります。');
+    }
     var msg;
     if (c.todayRecorded) {
       if (c.currentStreak >= 7) msg = c.currentStreak + '日連続！ 経験値1.5倍が続いているよ。';
@@ -136,7 +147,7 @@
     } else if (c.currentStreak > 0) {
       msg = '連続' + c.currentStreak + '日が今日で途切れそう。使わなかった日も『使ってない』で記録できるよ。';
     } else {
-      msg = '今日の記録はまだだよ。我慢したお金を入れてみよう。';
+      msg = BM ? '今日の記録はまだだよ。今日使った額を入れてみよう。' : '今日の記録はまだだよ。我慢したお金を入れてみよう。';
     }
     msg = 'ネナ社長：「' + msg + '」';
     $('homeMsg').textContent = msg;
@@ -147,15 +158,22 @@
     if (!rd.value || rd.value > TODAY || !SM.isDate(rd.value)) rd.value = TODAY;
     var d = rd.value, day = state.days[d];
     var isToday = d === TODAY;
-    $('btnNone').textContent = (isToday ? '今日は' : 'この日は') + '使ってない（+' + SM.NONE_XP + '）';
+    $('recAmountLbl').textContent = BM ? (isToday ? '今日' : 'この日に') + '使った額（円）' : '我慢した額（円）';
+    $('recAmount').placeholder = BM ? '例：800（0円も入れられます）' : '例：500';
+    $('btnNone').textContent = (isToday ? '今日は' : 'この日は') + (BM ? '使ってない（+' + num(noneGain(d)) + '）' : '使ってない（+' + SM.NONE_XP + '）');
     var info = '';
     if (day && day.none) info = (isToday ? '今日' : md(d)) + 'は「使ってない」で記録済みです。';
-    else if (day) info = (isToday ? '今日' : md(d)) + 'の合計：' + yen(SM.daySum(day)) + '（' + day.items.length + '回）';
+    else if (day) {
+      var dm = SM.dayMode(day);
+      info = (isToday ? '今日' : md(d)) + (dm === 'b' ? 'に使った額：' : 'の合計：') + yen(SM.modeSum(day, dm)) + '（' + day.items.filter(function (x) { return (x.mode === 'b' ? 'b' : 'n') === dm; }).length + '回）';
+      if (dm === 'b') info += '　1日の目安 ' + yen(SM.shownDaily(state, d));
+    }
+    else if (BM) info = (isToday ? '今日' : md(d)) + 'はまだ記録がありません。1日の目安は' + yen(SM.shownDaily(state, d)) + 'です。';
     else info = (isToday ? '今日' : md(d)) + 'はまだ記録がありません。';
     $('recDayInfo').textContent = info;
-    var noneBlocked = !!day;
+    var noneBlocked = BM ? !!(day && day.none) : !!day;
     $('btnNone').disabled = noneBlocked;
-    $('noneInfo').textContent = day && !day.none ? '額が入っている日は押せません。切り替えたいときは履歴で消してから入れ直してください。' : (day && day.none ? 'この日はもう記録済みです。' : '');
+    $('noneInfo').textContent = BM ? (day && day.none ? 'この日は「使ってない」で記録済みです。' : '0円で記録します。') : day && !day.none ? '額が入っている日は押せません。切り替えたいときは履歴で消してから入れ直してください。' : (day && day.none ? 'この日はもう記録済みです。' : '');
     $('btnSave').disabled = !!(day && day.none);
 
     // 履歴
@@ -168,12 +186,12 @@
         var p = c.per[dt], dd = state.days[dt];
         var mult = p.mult > 1 ? ' ×' + p.mult : '';
         var h = '<li><button class="head" data-day="' + dt + '"><span class="d">' + md(dt) + '</span><span class="v">' +
-          (p.none ? '使ってない' : yen(p.sum)) + '</span><span class="x">+' + num(p.xp) + mult + '</span></button>';
+          (p.none ? '使ってない' : p.mode === 'b' ? '使った ' + yen(p.spent) : yen(p.sum)) + '</span><span class="x">+' + num(p.xp) + mult + '</span></button>';
         if (openDay === dt) {
           h += '<div class="detail">';
           if (dd.none) h += '<div class="item"><span class="t">使ってない（+' + SM.NONE_XP + '）</span></div>';
           else dd.items.forEach(function (it) {
-            h += '<div class="item"><span class="t">' + yen(it.amount) + (it.memo ? '　' + esc(it.memo) : '') + '</span>' +
+            h += '<div class="item"><span class="t">' + (it.mode === 'b' ? '使った ' : '') + yen(it.amount) + (it.memo ? '　' + esc(it.memo) : '') + '</span>' +
               '<button data-edit="' + dt + '|' + esc(it.id) + '">直す</button><button class="danger" data-del="' + dt + '|' + esc(it.id) + '">消す</button></div>';
           });
           h += '<div class="daybtns"><button class="danger" data-delday="' + dt + '">この日の記録をすべて消す</button></div></div>';
@@ -192,15 +210,29 @@
       var cls = 'f' + (i === c.formIdx ? ' now' : '') + (i > c.formIdx ? ' locked' : '');
       return '<div class="' + cls + '">' + monsterSvg(i) + '<div>' + n + (i === c.formIdx ? '<br>◀今' : '<br>連続' + (SM.FORM_DAYS[i] || 1) + '日') + '</div></div>';
     }).join('');
+    $('grBudgetNote').hidden = !BM;
+    if (BM) $('grBudgetNote').textContent = '予算モード中：1日の目安（月の予算÷その月の日数）から使った額を引いた残り100円ごとに経験値1。使った額が0円の日は+5。使いすぎた日も、記録すれば連続は切れません。';
     return c;
   }
 
+  // 予算モードで「使ってない（0円）」を押したら実際に増える経験値（連続の倍率も入れた合計の差）
+  function noneGain(d) {
+    var dd = state.days[d];
+    if (dd && dd.none) return 0;
+    var st2 = JSON.parse(JSON.stringify(state));
+    if (!st2.days[d]) st2.days[d] = { items: [] };
+    st2.days[d].items.push({ id: 'tmp', amount: 0, memo: '', mode: 'b' });
+    return Math.max(0, SM.compute(st2, TODAY).total - SM.compute(state, TODAY).total);
+  }
+
   /* ---------- 記録の保存 ---------- */
-  function showGain(before, label) {
-    var after = SM.compute(state, TODAY).total;
-    var gain = after - before;
+  function showGain(before, label, d) {
+    var cc = SM.compute(state, TODAY);
+    var gain = cc.total - before;
     var r = $('recResult');
-    r.textContent = label + '　+' + num(gain) + '経験値';
+    // 減ったときは「+-15」ではなく、その日の経験値の合計で知らせる
+    if (gain < 0 && d && cc.per[d]) r.textContent = label + '　' + (d === TODAY ? '今日' : md(d)) + 'の経験値は' + num(cc.per[d].xp) + 'になりました';
+    else r.textContent = label + '　+' + num(Math.max(0, gain)) + '経験値';
     r.hidden = false;
     // スマホでは結果が画面の下（キーボードや下のタブの裏）に出て見えないことがあるので、
     // 入力のフォーカスを外してキーボードを閉じ、結果が見える位置までスクロールする
@@ -232,35 +264,47 @@
     $('recError').textContent = '';
     var d = $('recDate').value;
     if (!SM.isDate(d) || d > TODAY) { $('recError').textContent = '日付が正しくありません（未来の日は入れられません）。'; return; }
-    var r = SM.parseAmount($('recAmount').value);
+    var BMs = !!state.budgetMode;
+    var r = SM.parseAmount($('recAmount').value, BMs);
     if (!r.ok) { $('recError').textContent = r.msg; return; }
     var memo = $('recMemo').value.trim();
     if (memo.length > SM.MEMO_MAX) { $('recError').textContent = 'メモは50字までです。'; return; }
     var day = state.days[d];
     if (day && day.none) { $('recError').textContent = 'この日は「使ってない」で記録済みです。履歴で消してから入れ直してください。'; return; }
-    ask({ title: '保存しますか？', body: md(d) + '\n我慢した額：' + yen(r.value) + (memo ? '\nメモ：' + memo : ''), ok: '保存する' }).then(function (ok) {
+    ask({ title: '保存しますか？', body: md(d) + (BMs ? '\n使った額：' : '\n我慢した額：') + yen(r.value) + (memo ? '\nメモ：' + memo : ''), ok: '保存する' }).then(function (ok) {
       if (!ok) return;
       var m = mutate(function (st) {
         var dd = st.days[d];
         if (dd && dd.none) return false;
         if (!dd) dd = st.days[d] = { items: [] };
-        dd.items.push({ id: newId(), amount: r.value, memo: memo });
+        var it = { id: newId(), amount: r.value, memo: memo }; if (BMs) it.mode = 'b';
+        dd.items.push(it);
       });
       if (!m) { if (state.days[d] && state.days[d].none) $('recError').textContent = 'この日はほかの画面で「使ってない」が記録されました。保存していません。'; return; }
       $('recAmount').value = ''; $('recMemo').value = '';
-      showGain(m.before, yen(r.value) + 'を記録');
+      showGain(m.before, (BMs ? '使った額' : '') + yen(r.value) + 'を記録', d);
     });
   });
 
   $('btnNone').addEventListener('click', function () {
     var d = $('recDate').value;
     if (!SM.isDate(d) || d > TODAY) return;
+    if (state.budgetMode) {
+      if (state.days[d] && state.days[d].none) return;
+      ask({ title: '保存しますか？', body: md(d) + 'を「使った額0円」で記録します。', ok: '保存する' }).then(function (ok) {
+        if (!ok) return;
+        var m = mutate(function (st) { var dd = st.days[d]; if (dd && dd.none) return false; if (!dd) dd = st.days[d] = { items: [] }; dd.items.push({ id: newId(), amount: 0, memo: '', mode: 'b' }); });
+        if (!m) { $('recError').textContent = 'この日はほかの画面で「使ってない」が記録されました。保存していません。'; return; }
+        showGain(m.before, '使った額0円', d);
+      });
+      return;
+    }
     if (state.days[d]) { $('recError').textContent = 'この日はもう記録があります。'; return; }
     ask({ title: '保存しますか？', body: md(d) + 'を「使ってない」で記録します（+' + SM.NONE_XP + '）。', ok: '保存する' }).then(function (ok) {
       if (!ok) return;
       var m = mutate(function (st) { if (st.days[d]) return false; st.days[d] = { none: true }; });
       if (!m) { $('recError').textContent = 'この日はほかの画面で記録が入りました。保存していません。'; return; }
-      showGain(m.before, '使ってない日');
+      showGain(m.before, '使ってない日', d);
     });
   });
 
@@ -279,17 +323,17 @@
       if (b.dataset.edit) {
         ask({
           title: md(d) + 'の記録を直す', ok: '直す',
-          inputs: [{ id: 'amount', label: '我慢した額（円）', value: it.amount, inputmode: 'numeric' }, { id: 'memo', label: 'メモ（50字まで）', value: it.memo, maxlength: 50 }],
-          validate: function (v) { var r = SM.parseAmount(v.amount); if (!r.ok) return r.msg; if (v.memo.trim().length > SM.MEMO_MAX) return 'メモは50字までです。'; return null; }
+          inputs: [{ id: 'amount', label: it.mode === 'b' ? '使った額（円）' : '我慢した額（円）', value: it.amount, inputmode: 'numeric' }, { id: 'memo', label: 'メモ（50字まで）', value: it.memo, maxlength: 50 }],
+          validate: function (v) { var r = SM.parseAmount(v.amount, it.mode === 'b'); if (!r.ok) return r.msg; if (v.memo.trim().length > SM.MEMO_MAX) return 'メモは50字までです。'; return null; }
         }).then(function (v) {
           if (!v) return;
           mutate(function (st) {
             var x = findItem(st, d, id); if (!x) return false;
-            x.amount = SM.parseAmount(v.amount).value; x.memo = v.memo.trim();
+            x.amount = SM.parseAmount(v.amount, x.mode === 'b').value; x.memo = v.memo.trim();
           });
         });
       } else {
-        ask({ title: '消しますか？', body: md(d) + '：' + yen(it.amount) + (it.memo ? '　' + it.memo : ''), ok: '消す', danger: true }).then(function (ok) {
+        ask({ title: '消しますか？', body: md(d) + '：' + (it.mode === 'b' ? '使った ' : '') + yen(it.amount) + (it.memo ? '　' + it.memo : ''), ok: '消す', danger: true }).then(function (ok) {
           if (!ok) return;
           mutate(function (st) {
             var day = st.days[d]; if (!day || !day.items) return false;
@@ -329,8 +373,11 @@
   }
   $('btnName').addEventListener('click', changeName);
   $('btnSettings').addEventListener('click', function () {
-    ask({ title: IS_TEST ? '設定（テスト中）' : '設定', menu: [{ label: '名前を変える', value: 'name' }, { label: IS_TEST ? 'テスト用の記録を消す' : '全データを消す', value: 'wipe', danger: true }], cancel: '閉じる' }).then(function (v) {
+    ask({ title: IS_TEST ? '設定（テスト中）' : '設定', menu: [{ label: '名前を変える', value: 'name' }].concat(state.budgetMode ? [{ label: '予算を変える', value: 'budget' }, { label: '予算モードをオフにする', value: 'budgetOff' }] : [{ label: '予算モードをオンにする', value: 'budgetOn' }]).concat([{ label: 'データを書き出す（保存）', value: 'export' }, { label: 'データを読み込む（戻す）', value: 'import', onClick: pickFile }, { label: IS_TEST ? 'テスト用の記録を消す' : '全データを消す', value: 'wipe', danger: true }]), cancel: '閉じる' }).then(function (v) {
       if (v === 'name') changeName();
+      if (v === 'export') exportData();
+      if (v === 'budgetOn' || v === 'budget') askBudget(v === 'budgetOn');
+      if (v === 'budgetOff') budgetOff();
       if (v === 'wipe') {
         ask({ title: IS_TEST ? 'テスト用の記録を消しますか？' : '全データを消しますか？', body: IS_TEST ? 'テスト用の記録・名前だけを消します。本番の記録は消えません。' : '記録・経験値・名前がすべて消えます。元に戻せません。', ok: '消す', danger: true }).then(function (ok1) {
           if (!ok1) return;
@@ -344,6 +391,84 @@
     });
   });
 
+  /* ---------- 予算モード ---------- */
+  function askBudget(turningOn) {
+    var ym = TODAY.slice(0, 7);
+    var cur = SM.budgetFor(state, ym);
+    ask({
+      title: turningOn ? '予算モードをオンにする' : '予算を変える', ok: turningOn ? 'オンにする' : '変える',
+      body: (turningOn ? '「節約した額」の代わりに「実際に使った額」を入れるモードです。1日の目安（月の予算÷その月の日数）より少なく済んだ分が経験値になります。今までの記録は消えません。\n' : '') + (+ym.slice(5)) + '月の予算を入れてください。' + (turningOn ? '' : '今月の経験値は新しい予算で計算し直します。前の月は変わりません。'),
+      inputs: [{ id: 'budget', label: '月の予算（円）', value: cur || '', inputmode: 'numeric' }],
+      validate: function (v) {
+        var r = SM.parseAmount(v.budget);
+        if (!r.ok || r.value < SM.BUDGET_MIN || r.value > SM.BUDGET_MAX) return '予算は1,000円〜10,000,000円の整数で入れてください。';
+        return null;
+      }
+    }).then(function (v) {
+      if (!v) return;
+      var val = SM.parseAmount(v.budget).value;
+      var m = mutate(function (st) { st.budgets = st.budgets || {}; st.budgets[ym] = val; st.budgetMode = true; SM.ensureCap(st, ym); });
+      if (m) flash(turningOn ? '予算モードをオンにしました' : '予算を' + yen(val) + 'にしました');
+    });
+  }
+  function budgetOff() {
+    ask({ title: '予算モードをオフにしますか？', body: '今までの記録と予算は消えません。予算モードで入れた日は、そのまま予算モードの計算で残ります。', ok: 'オフにする' }).then(function (ok) {
+      if (!ok) return;
+      var m = mutate(function (st) { st.budgetMode = false; });
+      if (m) flash('予算モードをオフにしました');
+    });
+  }
+
+  /* ---------- データの書き出し・読み込み ---------- */
+  function flash(text) {
+    var t = $('toast'); t.textContent = text; t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.hidden = true; }, 2000);
+  }
+  function exportData() {
+    state = load();
+    var text = SM.exportFile(state);
+    var name = 'setsuyaku-monster_' + TODAY + (IS_TEST ? '_test' : '') + '.json';
+    try {
+      var url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+      var a = document.createElement('a'); a.href = url; a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+      alertBox('書き出しました', '「' + name + '」を保存しました。機種変更やデータが消えたときは、設定の「データを読み込む」でこのファイルを選ぶと戻せます。');
+    } catch (e) {
+      alertBox('書き出せませんでした', 'このブラウザではファイルに保存できませんでした。');
+    }
+  }
+  // ファイル選びは押した瞬間に開く（iPhoneのSafariは後からだと開かないため）
+  function pickFile() { var f = $('importFile'); f.value = ''; f.click(); }
+  function readText(file) {
+    return new Promise(function (res, rej) {
+      var r = new FileReader();
+      r.onload = function () { res(String(r.result)); };
+      r.onerror = function () { rej(r.error); };
+      r.readAsText(file);
+    });
+  }
+  $('importFile').addEventListener('change', function () {
+    var file = this.files && this.files[0];
+    if (!file) return;
+    if (file.size > 2000000) { alertBox('読み込めませんでした', 'ファイルが大きすぎます。'); return; }
+    readText(file).then(function (text) {
+      var r = SM.parseImport(text, TODAY);
+      if (!r.ok) { alertBox('読み込めませんでした', r.msg + '今のデータはそのままです。'); return; }
+      var body = 'ファイルの中身：記録' + r.days + '日分' + (r.last ? '（' + ymd(r.first) + '〜' + ymd(r.last) + '）' : '') + '。\n'
+        + (IS_TEST ? 'テスト用の今のデータは上書きされます。' : '今のデータは上書きされます。') + '元に戻せません。';
+      return ask({ title: '読み込みますか？', body: body, ok: '上書きして読み込む', danger: true }).then(function (ok) {
+        if (!ok) return;
+        var backup = JSON.stringify(load());
+        state = r.state;
+        if (!save()) { state = SM.sanitize(JSON.parse(backup)); render(); return; }
+        openDay = null; go('home');
+        flash('読み込みました（' + r.days + '日分）');
+      });
+    }, function () { alertBox('読み込めませんでした', 'ファイルを開けませんでした。今のデータはそのままです。'); });
+  });
+
   /* ---------- 日またぎ：画面に戻ったときと1分ごとに日付を確かめる ---------- */
   function checkDay() {
     if (IS_TEST) return;            // テスト中は ?date の日に固定
@@ -353,10 +478,13 @@
     TODAY = t;
     if (wasToday) rd.value = TODAY;  // 入力中の額・メモはそのまま
     render();
+    fixCap();
   }
   document.addEventListener('visibilitychange', function () { if (!document.hidden) checkDay(); });
   window.addEventListener('focus', checkDay);
   setInterval(checkDay, 60000);
 
+  function fixCap() { if (state.budgetMode && !(state.caps && Number.isInteger(state.caps[TODAY.slice(0, 7)]))) mutate(function (st) { if (!st.budgetMode || !SM.ensureCap(st, TODAY.slice(0, 7))) return false; }); }
   go('home');
+  fixCap();
 })();

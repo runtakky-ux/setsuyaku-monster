@@ -31,7 +31,13 @@
       <div class="card stat"><div class="muted small">今の連続</div><div class="big" id="homeStreak"></div></div>
       <div class="card stat"><div class="muted small">今日の記録</div><div class="big" id="homeToday"></div></div>
     </div>
-    <div class="card stat"><div class="muted small">今月我慢した額</div><div class="big" id="homeMonth"></div></div>
+    <div class="card stat" id="homeMonthCard"><div class="muted small">今月我慢した額</div><div class="big" id="homeMonth"></div></div>
+    <div class="card" id="homeBudget" hidden>
+      <div class="row"><span>今月の予算</span><b id="hbBudget"></b></div>
+      <div class="row"><span>今月使った額</span><b id="hbSpent"></b></div>
+      <div class="row"><span>残り</span><b id="hbLeft"></b></div>
+      <div class="muted small" id="hbDaily"></div>
+    </div>
     <p class="message" id="homeMsg"></p>
     <button class="primary wide" data-go="record">記録する</button>
   </section>
@@ -44,7 +50,7 @@
       <div id="recDayInfo" class="muted small"></div>
     </div>
     <div class="card">
-      <label class="lbl" for="recAmount">我慢した額（円）</label>
+      <label class="lbl" for="recAmount" id="recAmountLbl">我慢した額（円）</label>
       <input id="recAmount" type="text" inputmode="numeric" autocomplete="off" placeholder="例：500">
       <label class="lbl" for="recMemo">メモ（なくてもよい・50字まで）</label>
       <input id="recMemo" type="text" maxlength="50" autocomplete="off" placeholder="例：コンビニのコーヒーをやめた">
@@ -79,6 +85,7 @@
       <div class="row"><span>次の進化まで</span><b id="grToForm"></b></div>
     </div>
     <div class="forms" id="grForms"></div>
+    <p class="muted small" id="grBudgetNote" hidden></p>
     <p class="muted small">経験値は我慢した額100円ごとに1（1日30まで）、「使ってない」日は5です。姿は「今までで一番長い連続」で決まります。途切れても姿は戻りません（倍率は戻ります）。連続3〜6日目は経験値1.2倍、7日目からは1.5倍です。</p>
   </section>
 </main>
@@ -90,6 +97,7 @@
   <button data-go="growth">成長</button>
 </nav>
 
+<input id="importFile" type="file" accept=".json,application/json" hidden>
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 <div id="modal" class="modal" hidden>
   <div class="modal-box" role="dialog" aria-modal="true">
