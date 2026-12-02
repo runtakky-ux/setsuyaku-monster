@@ -62,3 +62,6 @@ input{width:100%;font-size:16px;padding:10px;border:1px solid #ccc;border-radius
 .modal-btns{display:flex;gap:10px;justify-content:flex-end;margin-top:14px}
 .modal-btns button{flex:1}
 .danger-bg{background:#c62828 !important}
+
+.toast{position:fixed;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top));max-width:496px;margin:0 auto;background:#fff4d6;border:2px solid #f0a020;border-radius:14px;padding:16px;text-align:center;font-size:clamp(18px,6vw,24px);word-break:keep-all;line-height:1.35;font-weight:700;color:#b26a00;box-shadow:0 4px 16px rgba(0,0,0,.18);z-index:20;pointer-events:none}
+.toast[hidden]{display:none}

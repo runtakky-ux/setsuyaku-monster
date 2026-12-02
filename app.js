@@ -202,7 +202,17 @@
     var r = $('recResult');
     r.textContent = label + '　+' + num(gain) + '経験値';
     r.hidden = false;
+    // スマホでは結果が画面の下（キーボードや下のタブの裏）に出て見えないことがあるので、
+    // 入力のフォーカスを外してキーボードを閉じ、結果が見える位置までスクロールする
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    // 結果は画面の上に大きく2秒ほど出す（記録画面のまま）
+    var t = $('toast');
+    t.textContent = r.textContent;
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.hidden = true; }, 2000);
   }
+  var toastTimer = null;
   $('recDate').addEventListener('change', function () { $('recError').textContent = ''; $('recResult').hidden = true; render(); });
 
   /* 変更はすべてここを通す：保存の直前に保存データを読み直し、そこに変更を足して保存する
