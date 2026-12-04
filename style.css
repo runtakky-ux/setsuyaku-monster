@@ -109,3 +109,13 @@ body.noscroll{overflow:hidden}
 .lv5-list{margin:0 0 12px;padding-left:1.3em;line-height:1.7}
 .lv5-price{font-size:20px;font-weight:800;text-align:center;margin:8px 0}
 .lv5-keep{background:#fff8e6;border-radius:10px;padding:10px;font-weight:700;line-height:1.6}
+
+/* ホームのモンスターの動き（ふわふわ＝#homeMonster、跳ねる・喜ぶ＝外側の #homeMonWrap。transform が重なっても打ち消し合わない） */
+.mon-wrap{width:160px;height:160px;margin:0 auto;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.mon-float{animation:monFloat 3s ease-in-out infinite}
+@keyframes monFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+.mon-wrap.mon-hop{animation:monHop .4s ease-out 1}
+@keyframes monHop{0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}}
+.mon-wrap.mon-joy{animation:monJoy .8s ease-out 1}
+@keyframes monJoy{0%,50%,100%{transform:translateY(0) scale(1)}25%,75%{transform:translateY(-12px) scale(1.1)}}
+@media (prefers-reduced-motion:reduce){.mon-float,.mon-wrap.mon-hop,.mon-wrap.mon-joy{animation:none}}

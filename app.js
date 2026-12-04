@@ -318,6 +318,27 @@
   $('cardClose').addEventListener('click', closeCard);
   $('cardShare').addEventListener('click', shareCard);
 
+  /* ---------- ホームのモンスターの動き（タップで跳ねる／記録の保存が成功したら喜ぶ） ----------
+     動きは style.css の class だけ。データには何も書かない。 */
+  var monWrap = $('homeMonWrap');
+  var monBusy = false, joyPending = false, monTimer = null;
+  function reducedMotion() { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
+  function monEnd() { clearTimeout(monTimer); monWrap.classList.remove('mon-hop', 'mon-joy'); monBusy = false; }
+  function monPlay(cls) {
+    if (reducedMotion()) { monEnd(); return; }
+    clearTimeout(monTimer);
+    monWrap.classList.remove('mon-hop', 'mon-joy');
+    void monWrap.offsetWidth;          // 同じ class でも最初から動かし直す
+    monBusy = true;
+    monWrap.classList.add(cls);
+    monTimer = setTimeout(monEnd, 1500); // animationend が来ないとき（画面が裏に回った等）の保険
+  }
+  monWrap.addEventListener('animationend', function (e) { if (e.target === monWrap) monEnd(); });
+  monWrap.addEventListener('click', function () { if (!monBusy) monPlay('mon-hop'); });
+  function homeVisible() { return current === 'home' && !$('tab-home').hidden; }
+  function showJoyIfHome() { if (joyPending && homeVisible()) { joyPending = false; monPlay('mon-joy'); } }
+  function markJoy() { joyPending = true; showJoyIfHome(); }
+
   /* ---------- タブ ---------- */
   var current = 'home';
   function go(tab) {
@@ -327,6 +348,7 @@
     if (tab !== 'record') $('recResult').hidden = true;
     render();
     window.scrollTo(0, 0);
+    showJoyIfHome();
   }
   Array.prototype.forEach.call(document.querySelectorAll('[data-go]'), function (b) {
     b.addEventListener('click', function () { go(b.dataset.go); });
@@ -504,6 +526,7 @@
       if (!m) { if (state.days[d] && state.days[d].none) $('recError').textContent = 'この日はほかの画面で「使ってない」が記録されました。保存していません。'; return; }
       $('recAmount').value = ''; $('recMemo').value = '';
       showGain(m.before, (BMs ? '使った額' : '') + yen(r.value) + 'を記録', d);
+      markJoy();
     });
   });
 
@@ -517,6 +540,7 @@
         var m = mutate(function (st) { var dd = st.days[d]; if (dd && dd.none) return false; if (!dd) dd = st.days[d] = { items: [] }; dd.items.push({ id: newId(), amount: 0, memo: '', mode: 'b' }); });
         if (!m) { $('recError').textContent = 'この日はほかの画面で「使ってない」が記録されました。保存していません。'; return; }
         showGain(m.before, '使った額0円', d);
+        markJoy();
       });
       return;
     }
@@ -526,6 +550,7 @@
       var m = mutate(function (st) { if (st.days[d]) return false; st.days[d] = { none: true }; });
       if (!m) { $('recError').textContent = 'この日はほかの画面で記録が入りました。保存していません。'; return; }
       showGain(m.before, '使ってない日', d);
+      markJoy();
     });
   });
 
