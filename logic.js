@@ -88,7 +88,9 @@
     return { ok: true, value: v };
   }
 
-  function fresh() { return { version: 1, name: '', days: {}, budgetMode: false, budgets: {}, caps: {} }; }
+  // lv5Offer：Lv5の案内 0=まだ 1=出し始めた（途中で閉じた） 2=最後まで見た
+  function fresh() { return { version: 1, name: '', days: {}, budgetMode: false, budgets: {}, caps: {}, lv5Offer: 0 }; }
+  function okOffer(v) { return v === 0 || v === 1 || v === 2; }
   function okCap(v) { return Number.isInteger(v) && v >= 0 && v <= CAP_MAX; }
   function isMonth(s) { return typeof s === 'string' && /^\d{4}-\d{2}$/.test(s) && +s.slice(5) >= 1 && +s.slice(5) <= 12; }
   function okBudget(v) { return Number.isInteger(v) && v >= BUDGET_MIN && v <= BUDGET_MAX; }
@@ -100,6 +102,7 @@
     if (!o || typeof o !== 'object') return st;
     if (typeof o.name === 'string') st.name = o.name.slice(0, NAME_MAX);
     st.budgetMode = o.budgetMode === true;
+    if (okOffer(o.lv5Offer)) st.lv5Offer = o.lv5Offer;
     if (o.budgets && typeof o.budgets === 'object') Object.keys(o.budgets).forEach(function (k) { if (isMonth(k) && okBudget(o.budgets[k])) st.budgets[k] = o.budgets[k]; });
     if (o.caps && typeof o.caps === 'object') Object.keys(o.caps).forEach(function (k) { if (isMonth(k) && okCap(o.caps[k])) st.caps[k] = o.caps[k]; });
     var days = o.days && typeof o.days === 'object' ? o.days : {};
@@ -182,6 +185,7 @@
     if (!d || typeof d !== 'object' || Array.isArray(d)) return broken;
     if (d.name != null && (typeof d.name !== 'string' || d.name.length > NAME_MAX)) return broken;
     if (d.budgetMode != null && typeof d.budgetMode !== 'boolean') return broken;
+    if (d.lv5Offer != null && !okOffer(d.lv5Offer)) return broken;
     if (d.budgets != null) {
       if (typeof d.budgets !== 'object' || Array.isArray(d.budgets)) return broken;
       var bk = Object.keys(d.budgets);

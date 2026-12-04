@@ -57,6 +57,73 @@
     return s + '</svg>';
   }
 
+  /* ---------- モンスターの絵（コマリンの画像。読めないときは上のSVG） ---------- */
+  function monsterArt(i) {
+    return '<img class="mon-img" src="img/komarin_' + (i + 1) + '.webp" alt="' + SM.FORM_NAMES[i] + '" data-form="' + i + '" draggable="false">';
+  }
+  document.addEventListener('error', function (e) {
+    var t = e.target;
+    if (t && t.classList && t.classList.contains('mon-img')) { var i = +t.dataset.form || 0; var w = document.createElement('span'); w.innerHTML = monsterSvg(i); t.replaceWith(w.firstChild); }
+    if (t && t.tagName === 'IMG' && t.closest && t.closest('#lv5Shadows')) { var sh = t.closest('.sh'); if (sh) sh.hidden = true; }
+  }, true);
+
+  /* ---------- Lv5の案内（お祝い→ネナ社長→影7体→説明と値段→買う／あとで） ---------- */
+  var SHADOWS = [
+    ['zerokko', '使ってない日が得意そう', '静か。何も買わない日が、いちばんのごちそう。'],
+    ['gamanmaru', '我慢した額が得意そう', 'しっかり者。我慢した額をコツコツ喜ぶ。'],
+    ['tsuzukeru', '毎日続けることが得意そう', '毎日同じリズムが好き。'],
+    ['iesuma', '決めた予算を守るのが得意そう', 'きちょうめん。決めた予算を守るのが得意。'],
+    ['haraheri', '食費の我慢が得意そう', '食いしんぼうだけど、今日の食費は我慢する。'],
+    ['sarari', '小さな額を何度でも書くのが得意そう', '軽い気持ちで、小さな額も何度でも書く。'],
+    ['tsukiakari', '1か月を振り返るのが得意そう', '落ち着いている。1か月を振り返るのが好き。']
+  ];
+  var lv5Built = false;
+  function lv5Step(n) {
+    for (var k = 1; k <= 4; k++) $('lv5s' + k).hidden = k !== n;
+    $('lv5').scrollTop = 0;
+  }
+  function setOffer(v) { mutate(function (st) { if ((st.lv5Offer || 0) >= v) return false; st.lv5Offer = v; }); }
+  function openLv5() {
+    if (!lv5Built) {
+      lv5Built = true;
+      $('lv5Shadows').innerHTML = SHADOWS.map(function (s, i) {
+        return '<button class="sh" data-sh="' + i + '"><img src="img/shadow_' + s[0] + '.webp" alt="まだ会っていない子" draggable="false"><div><b>？？？</b><span>' + s[1] + '</span></div></button>';
+      }).join('');
+      $('lv5Shadows').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-sh]'); if (!b) return;
+        Array.prototype.forEach.call($('lv5Shadows').children, function (x) { x.classList.toggle('on', x === b); });
+        $('lv5ShText').textContent = SHADOWS[+b.dataset.sh][2];
+      });
+    }
+    var c = SM.compute(state, TODAY);
+    $('lv5Mon').innerHTML = monsterArt(c.formIdx);
+    $('lv5Text').textContent = displayName() + 'が、無料の一段落まで育ったよ。';
+    $('lv5ShText').textContent = '影を押すと、その子の性格が少し分かるよ。';
+    Array.prototype.forEach.call($('lv5Shadows').children, function (x) { x.classList.remove('on'); });
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    clearTimeout(toastTimer); $('toast').hidden = true;   // お祝いの見出しに重ならないように
+    $('lv5').hidden = false;
+    document.body.classList.add('noscroll');
+    lv5Step(1);
+    setOffer(1);
+  }
+  function closeLv5() { $('lv5').hidden = true; document.body.classList.remove('noscroll'); setOffer(2); }
+  $('lv5Next1').addEventListener('click', function () { lv5Step(2); });
+  $('lv5Next2').addEventListener('click', function () { lv5Step(3); });
+  $('lv5Next3').addEventListener('click', function () { lv5Step(4); });
+  $('lv5Later').addEventListener('click', function () { closeLv5(); flash('わかったよ。記録はこれまでどおり続けられるよ。'); });
+  $('lv5Buy').addEventListener('click', function () { closeLv5(); alertBox('準備中です', 'もう少しお待ちください。'); });
+  // 記録して累計が200に届いたその場で1回だけ
+  // Lv5の案内を出すかどうか（2026-12-04 480円見送りのため止めている。true に戻せば出る）
+  var LV5_OFFER_ON = false;
+  var lv5Pending = false;
+  function maybeLv5(before, after) {
+    var top = SM.LV[SM.LV.length - 1];
+    if (!LV5_OFFER_ON || lv5Pending || !(before < top && after >= top) || state.lv5Offer > 0) return;
+    lv5Pending = true;
+    setTimeout(function () { lv5Pending = false; if (!(state.lv5Offer > 0)) openLv5(); }, 400);
+  }
+
   /* ---------- 確認の小窓 ---------- */
   var modalResolve = null, modalValidate = null;
   function ask(opt) {
@@ -98,6 +165,159 @@
   });
   $('modalInputs').addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.tagName === 'INPUT') $('modalOk').click(); });
 
+  /* ---------- 育ったよカード（1080×1080の画像。金額・記録の中身・メモ・予算は入れない。記録は変えない） ---------- */
+  var CARD_SIZE = 1080, CARD_NAME = 'setsuyaku-monster-card.png';
+  var CARD_URL = 'https://runtakky-ux.github.io/setsuyaku-monster/';
+  var CARD_FONT = 'system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif';
+  var cardDataUrl = null, cardFile = null, cardBusy = false, cardSeq = 0;
+
+  function loadImg(src) {
+    return new Promise(function (res) {
+      var im = new Image();
+      im.onload = function () { res(im.naturalWidth ? im : null); };
+      im.onerror = function () { res(null); };
+      im.src = src;
+    });
+  }
+  function svgImg(i) {
+    // 大きさを書いておかないと描けないブラウザがあるので width/height を足す
+    var s = monsterSvg(i).replace('<svg ', '<svg width="200" height="200" ');
+    return loadImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s));
+  }
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+  // 幅に収まるまで文字を小さくして、真ん中に書く
+  function fitText(ctx, text, cx, cy, maxW, size, weight, color) {
+    var min = 20;
+    ctx.font = weight + ' ' + size + 'px ' + CARD_FONT;
+    while (size > min && ctx.measureText(text).width > maxW) { size -= 2; ctx.font = weight + ' ' + size + 'px ' + CARD_FONT; }
+    ctx.fillStyle = color;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, cx, cy, maxW);   // それでも長いときは横に縮める
+  }
+  function drawCard(canvas, art, name, maxStreak) {
+    var S = CARD_SIZE, ctx = canvas.getContext('2d');
+    ctx.save();
+    ctx.clearRect(0, 0, S, S);
+    // 背景（アプリの緑）
+    var g = ctx.createLinearGradient(0, 0, 0, S);
+    g.addColorStop(0, '#2f7d5b'); g.addColorStop(1, '#3f9a72');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, S, S);
+    // アプリ名
+    fitText(ctx, '節約モンスター', S / 2, 82, 900, 60, '800', '#ffffff');
+    // 角丸の白いカード
+    var cx = 60, cy = 140, cw = S - 120, ch = 800;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,.2)'; ctx.shadowBlur = 30; ctx.shadowOffsetY = 8;
+    roundRect(ctx, cx, cy, cw, ch, 48); ctx.fillStyle = '#ffffff'; ctx.fill();
+    ctx.restore();
+    // モンスターの絵（大きく・縦横比はそのまま）
+    var box = 540, bx = (S - box) / 2, by = cy + 36;
+    if (art) {
+      var iw = art.naturalWidth || art.width || box, ih = art.naturalHeight || art.height || box;
+      var k = Math.min(box / iw, box / ih), dw = iw * k, dh = ih * k;
+      ctx.save();
+      roundRect(ctx, bx, by, box, box, 36); ctx.clip();
+      ctx.drawImage(art, bx + (box - dw) / 2, by + (box - dh) / 2, dw, dh);
+      ctx.restore();
+    }
+    // 名前・いちばん長く続けた日数
+    fitText(ctx, name, S / 2, by + box + 84, cw - 100, 88, '800', '#2b2b2b');
+    fitText(ctx, 'いちばん長く続けた日数：' + maxStreak + '日', S / 2, by + box + 170, cw - 100, 52, '700', '#2f7d5b');
+    // URL
+    fitText(ctx, CARD_URL, S / 2, 1012, S - 100, 34, '600', '#e8f5ee');
+    ctx.restore();
+  }
+  // 画像が描けない・書き出せない（file:// で開いたときなど）ときは、SVGの絵→絵なしの順に描き直す
+  function renderCard(c, name) {
+    var canvas = document.createElement('canvas');
+    canvas.width = CARD_SIZE; canvas.height = CARD_SIZE;
+    function tryDraw(art) {
+      drawCard(canvas, art, name, c.maxStreak);
+      try { return canvas.toDataURL('image/png'); } catch (e) { return null; }
+    }
+    return loadImg('img/komarin_' + (c.formIdx + 1) + '.webp').then(function (im) {
+      var url = im ? tryDraw(im) : null;
+      if (url) return url;
+      return svgImg(c.formIdx).then(function (sv) {
+        return (sv && tryDraw(sv)) || tryDraw(null);
+      });
+    }).then(function (url) { return url ? { canvas: canvas, url: url } : null; });
+  }
+  function closeCard() {
+    cardSeq++;
+    $('cardModal').hidden = true;
+    $('cardImg').removeAttribute('src');
+    cardDataUrl = null; cardFile = null;
+  }
+  function openCard() {
+    if (cardBusy) return;
+    cardBusy = true; $('btnCard').disabled = true;
+    var seq = ++cardSeq;
+    var c = SM.compute(state, TODAY), name = displayName();
+    renderCard(c, name).then(function (r) {
+      cardBusy = false; $('btnCard').disabled = false;
+      if (seq !== cardSeq) return;
+      if (!r) { alertBox('カードを作れませんでした', 'このブラウザでは画像を作れませんでした。'); return; }
+      cardDataUrl = r.url; cardFile = null;
+      $('cardImg').alt = '育ったよカード：' + name + '（' + c.formName + '）。いちばん長く続けた日数' + c.maxStreak + '日';
+      $('cardImg').src = r.url;
+      $('cardError').textContent = '';
+      $('cardModal').hidden = false;
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      // 共有はボタンを押したその場で呼ぶ必要があるので、PNGのファイルを先に作っておく
+      cardFile = dataUrlToFile(r.url);
+    }, function () {
+      cardBusy = false; $('btnCard').disabled = false;
+      if (seq === cardSeq) alertBox('カードを作れませんでした', 'このブラウザでは画像を作れませんでした。');
+    });
+  }
+  function downloadCard() {
+    if (!cardDataUrl) return;
+    try {
+      var a = document.createElement('a'); a.href = cardDataUrl; a.download = CARD_NAME;
+      document.body.appendChild(a); a.click(); a.remove();
+    } catch (e) {
+      $('cardError').textContent = '保存できませんでした。画像を長押しして保存してください。';
+    }
+  }
+  function shareCard() {
+    if (!cardDataUrl) return;
+    $('cardError').textContent = '';
+    // 待つと「押した直後」でなくなり共有が断られるので、ファイルはその場で（同期で）用意する
+    if (!cardFile) cardFile = dataUrlToFile(cardDataUrl);
+    if (cardFile) shareFile(cardFile); else downloadCard();
+  }
+  // data: URL → PNGファイル（同期。作れなければ null）
+  function dataUrlToFile(url) {
+    try {
+      if (typeof File !== 'function') return null;
+      var bin = atob(url.slice(url.indexOf(',') + 1)), n = bin.length, u8 = new Uint8Array(n);
+      for (var i = 0; i < n; i++) u8[i] = bin.charCodeAt(i);
+      return new File([u8], CARD_NAME, { type: 'image/png' });
+    } catch (e) { return null; }
+  }
+  function shareFile(f) {
+    var canShare = false;
+    try { canShare = !!(navigator.canShare && navigator.share && navigator.canShare({ files: [f] })); } catch (e) { canShare = false; }
+    if (!canShare) { downloadCard(); return; }
+    navigator.share({ files: [f], title: '節約モンスター' }).catch(function (e) {
+      if (e && e.name === 'AbortError') return;   // 取り消したときは何もしない
+      downloadCard();
+    });
+  }
+  $('btnCard').addEventListener('click', openCard);
+  $('cardClose').addEventListener('click', closeCard);
+  $('cardShare').addEventListener('click', shareCard);
+
   /* ---------- タブ ---------- */
   var current = 'home';
   function go(tab) {
@@ -118,7 +338,7 @@
     if (IS_TEST) { $('testDate').hidden = false; $('testDate').textContent = 'テスト中 ' + TODAY; }
 
     // ホーム
-    $('homeMonster').innerHTML = monsterSvg(c.formIdx);
+    $('homeMonster').innerHTML = monsterArt(c.formIdx);
     $('btnName').textContent = displayName() + ' ✎';
     $('homeForm').textContent = c.formName;
     $('homeLevel').textContent = c.isMax ? 'Lv5（MAX）' : 'Lv' + c.level;
@@ -208,7 +428,7 @@
     $('grToForm').textContent = c.nextFormDays == null ? '最後の姿です' : 'あと' + c.toNextForm + '日（' + SM.FORM_NAMES[c.formIdx + 1] + '・連続' + c.nextFormDays + '日）';
     $('grForms').innerHTML = SM.FORM_NAMES.map(function (n, i) {
       var cls = 'f' + (i === c.formIdx ? ' now' : '') + (i > c.formIdx ? ' locked' : '');
-      return '<div class="' + cls + '">' + monsterSvg(i) + '<div>' + n + (i === c.formIdx ? '<br>◀今' : '<br>連続' + (SM.FORM_DAYS[i] || 1) + '日') + '</div></div>';
+      return '<div class="' + cls + '">' + monsterArt(i) + '<div>' + n + (i === c.formIdx ? '<br>◀今' : '<br>連続' + (SM.FORM_DAYS[i] || 1) + '日') + '</div></div>';
     }).join('');
     $('grBudgetNote').hidden = !BM;
     if (BM) $('grBudgetNote').textContent = '予算モード中：1日の目安（月の予算÷その月の日数）から使った額を引いた残り100円ごとに経験値1。使った額が0円の日は+5。使いすぎた日も、記録すれば連続は切れません。';
@@ -257,6 +477,7 @@
     if (res === false) { render(); return null; }
     if (!save()) { state = SM.sanitize(JSON.parse(backup)); render(); return null; }
     render();
+    maybeLv5(before, SM.compute(state, TODAY).total);   // 記録・直す・使ってない、どの変更でも200をまたいだら
     return { before: before, res: res };
   }
 

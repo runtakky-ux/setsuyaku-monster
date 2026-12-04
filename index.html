@@ -26,6 +26,7 @@
       <div class="level-row"><span class="lv" id="homeLevel"></span><span id="homeXp" class="muted"></span></div>
       <div class="bar"><div id="homeBar" class="bar-fill"></div></div>
       <div class="muted small" id="homeNext"></div>
+      <button id="btnCard" class="secondary wide">カードを作る</button>
     </div>
     <div class="grid2">
       <div class="card stat"><div class="muted small">今の連続</div><div class="big" id="homeStreak"></div></div>
@@ -98,7 +99,55 @@
 </nav>
 
 <input id="importFile" type="file" accept=".json,application/json" hidden>
+<div id="lv5" class="lv5" hidden>
+  <div class="lv5-box" role="dialog" aria-modal="true" aria-label="Lv5になった">
+    <div id="lv5s1" class="lv5-step">
+      <div class="confetti" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="lv5-title">Lv5になった！</div>
+      <div id="lv5Mon" class="monster lv5-mon"></div>
+      <p id="lv5Text" class="lv5-text"></p>
+      <button id="lv5Next1" class="primary wide">つぎへ</button>
+    </div>
+    <div id="lv5s2" class="lv5-step" hidden>
+      <div class="nena">ネナ社長</div>
+      <p class="bubble">ここまで記録してくれて、ありがとう。この子は、このまま一緒にいられるよ。</p>
+      <p class="bubble">図鑑には、まだ会っていない子の影が7体あるよ。見てみる？</p>
+      <button id="lv5Next2" class="primary wide">つぎへ</button>
+    </div>
+    <div id="lv5s3" class="lv5-step" hidden>
+      <div class="lv5-sub">まだ会っていない子</div>
+      <div id="lv5Shadows" class="shadows"></div>
+      <p id="lv5ShText" class="muted small lv5-shtext"></p>
+      <button id="lv5Next3" class="primary wide">つぎへ</button>
+    </div>
+    <div id="lv5s4" class="lv5-step" hidden>
+      <div class="lv5-sub">買い切りでできること</div>
+      <ul class="lv5-list">
+        <li>1体目を Lv6〜10 まで育てられる</li>
+        <li>姿の分かれ道と、レアな姿</li>
+        <li>残りの7体を迎えられる</li>
+        <li>月ごとのまとめ、色の着せ替え、セリフが増える</li>
+      </ul>
+      <div class="lv5-price">買い切り 480円（予定）</div>
+      <p class="lv5-keep">買わなくても、いまの記録と、Lv5まで育ったこの子はそのまま使えます。</p>
+      <div class="modal-btns"><button id="lv5Later" class="secondary">あとで</button><button id="lv5Buy" class="primary">買う</button></div>
+    </div>
+  </div>
+</div>
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+<!-- 育ったよカード（#modal より前に置き、確認の小窓がこの上に重なるようにする） -->
+<div id="cardModal" class="modal" hidden>
+  <div class="modal-box card-modal-box" role="dialog" aria-modal="true" aria-labelledby="cardTitle">
+    <div id="cardTitle" class="modal-title">育ったよカード</div>
+    <img id="cardImg" class="card-img" alt="" draggable="false">
+    <p class="muted small card-note">画像を長押ししても保存できます</p>
+    <div id="cardError" class="error" role="alert"></div>
+    <div class="modal-btns">
+      <button id="cardClose" class="secondary">とじる</button>
+      <button id="cardShare" class="primary">保存・共有</button>
+    </div>
+  </div>
+</div>
 <div id="modal" class="modal" hidden>
   <div class="modal-box" role="dialog" aria-modal="true">
     <div id="modalTitle" class="modal-title"></div>
